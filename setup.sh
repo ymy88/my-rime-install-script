@@ -9,6 +9,7 @@ set -euo pipefail
 
 PLUM_DIR="$HOME/Projects/rime-plum"
 RIME_DIR="$HOME/Library/Rime"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "==> [1/5] 检查 Homebrew"
 if ! command -v brew >/dev/null 2>&1; then
@@ -39,71 +40,23 @@ rime_dir="$RIME_DIR" bash rime-install iDvel/rime-ice:others/recipes/full
 # 小鹤双拼适配：英文派生、部件拆字反查的拼写规则切换为双拼
 rime_dir="$RIME_DIR" bash rime-install iDvel/rime-ice:others/recipes/config:schema=double_pinyin_flypy
 
-echo "==> [5/5] 写入自定义配置文件"
+echo "==> [5/5] 安装自定义配置文件"
 mkdir -p "$RIME_DIR"
+
+# 仓库内的 *.custom.yaml 全部拷入 Rime 用户目录
+# - default.custom.yaml              方案列表/半角符号/Shift切换/翻页
+# - double_pinyin_flypy.custom.yaml  小鹤双拼：前后鼻音模糊音
+# - rime_ice.custom.yaml             全拼备用：前后鼻音模糊音
+# - squirrel.custom.yaml             皮肤
+for f in "$SCRIPT_DIR"/*.custom.yaml; do
+  cp -f "$f" "$RIME_DIR/"
+done
 
 # 双拼方案的自定义短语文件（方案引用它但 rime-ice 不自动创建）
 # 中文词条编码是全拼缩写，双拼下打不出但无害；英文词条照常生效
 if [ ! -f "$RIME_DIR/custom_phrase_double.txt" ] && [ -f "$RIME_DIR/custom_phrase.txt" ]; then
   cp "$RIME_DIR/custom_phrase.txt" "$RIME_DIR/custom_phrase_double.txt"
 fi
-
-# ---- default.custom.yaml：方案列表 + 英文半角符号 + Shift 切换 + 翻页 ----
-cat > "$RIME_DIR/default.custom.yaml" <<'EOF'
-patch:
-  # 输入方案：小鹤双拼为主，全拼备用（Ctrl+` 或 F4 临时切换）
-  schema_list:
-    - schema: double_pinyin_flypy
-    - schema: rime_ice
-
-  # 符号改成英文半角（写代码用，全拼/双拼共用）
-  punctuator/half_shape/+:
-    "`": "`"
-    "~": "~"
-    "[": "["
-    "]": "]"
-    "{": "{"
-    "}": "}"
-    "\\": "\\"
-    "<": "<"
-    ">": ">"
-    "'": "'"
-    '"': '"'
-
-  # 左右 Shift 上屏英文并切换中英文
-  ascii_composer/switch_key:
-    Shift_L: commit_code
-    Shift_R: commit_code
-
-  # 逗号/句号翻页
-  key_binder/bindings/+:
-    - { when: paging, accept: comma, send: Page_Up }
-    - { when: has_menu, accept: period, send: Page_Down }
-EOF
-
-# ---- rime_ice.custom.yaml（全拼）：前后鼻音模糊音 ----
-cat > "$RIME_DIR/rime_ice.custom.yaml" <<'EOF'
-patch:
-  # 前后鼻音模糊（双向，全拼方案）
-  speller/algebra/+:
-    - derive/([ei])n$/$1ng/     # en => eng, in => ing
-    - derive/([ei])ng$/$1n/     # eng => en, ing => in
-EOF
-
-# ---- double_pinyin_flypy.custom.yaml（小鹤双拼）：前后鼻音模糊音 ----
-# 双拼下模糊音规则必须插到键位变换规则之前，不能用 /+ 追加
-cat > "$RIME_DIR/double_pinyin_flypy.custom.yaml" <<'EOF'
-patch:
-  "speller/algebra/@before 0": derive/([ei])n$/$1ng/     # en => eng, in => ing
-  "speller/algebra/@before 1": derive/([ei])ng$/$1n/     # eng => en, ing => in
-EOF
-
-# ---- squirrel.custom.yaml：皮肤 ----
-cat > "$RIME_DIR/squirrel.custom.yaml" <<'EOF'
-patch:
-  style:
-    color_scheme: apathy
-EOF
 
 echo ""
 echo "============================================================"

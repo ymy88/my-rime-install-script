@@ -1,0 +1,5 @@
+patch:
+  # 前后鼻音模糊（双向，小鹤双拼）
+  # 双拼下模糊音规则必须插到键位变换规则之前，不能用 /+ 追加
+  "speller/algebra/@before 0": derive/([ei])n$/$1ng/     # en => eng, in => ing
+  "speller/algebra/@before 1": derive/([ei])ng$/$1n/     # eng => en, ing => in
